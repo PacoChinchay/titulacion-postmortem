@@ -1,0 +1,11 @@
+# Artefactos emitidos (contienen datos personales — NO commitear)
+*.pdf
+/emitidos/
+
+# Comprobantes de pago
+comprobante*.png
+ticket*.txt
+
+# OS
+.DS_Store
+Thumbs.db
