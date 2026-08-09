@@ -1,11 +1,11 @@
 ---
 title: "SENATI Titulación Procurement Runbook"
 spec: RFC-0001-PDSD
-version: 1.0.0
+version: 1.1.0
 status: Stable
 authors:
   - "@egresado-pdsd-s6"
-last_updated: 2026-08-08
+last_updated: 2026-08-09
 audience: "Egresados PDSD — Semestre 6"
 license: WTFPL-ish
 ---
@@ -17,7 +17,7 @@ license: WTFPL-ish
 **Especificación operativa para el aprovisionamiento de documentos académicos con firma digital vía SINFO Alumnos / Banner V9**
 
 ![status](https://img.shields.io/badge/status-stable-brightgreen)
-![version](https://img.shields.io/badge/version-1.0.0-blue)
+![version](https://img.shields.io/badge/version-1.1.0-blue)
 ![uptime](https://img.shields.io/badge/uptime-96.4%25-yellow)
 ![coverage](https://img.shields.io/badge/coverage-100%25%20happy%20path-success)
 ![deps](https://img.shields.io/badge/dependencies-1%20(tu%20plata)-critical)
@@ -55,9 +55,10 @@ El procedimiento se ejecuta íntegramente sobre el stack `SINFO Alumnos → Bann
 - [8. Procedimiento B — Remediación de requisitos](#8-procedimiento-b--remediación-de-requisitos-fallback)
 - [9. Catálogo de errores conocidos](#9-catálogo-de-errores-conocidos-troubleshooting)
 - [10. SLA y post-condiciones](#10-sla-y-post-condiciones)
-- [11. FAQ](#11-faq)
-- [12. Contributing](#12-contributing)
-- [13. Changelog](#13-changelog)
+- [11. Procedimiento C — Descarga del artefacto (Email Link Roto)](#11-procedimiento-c--descarga-del-artefacto-email-link-roto)
+- [12. FAQ](#12-faq)
+- [13. Contributing](#13-contributing)
+- [14. Changelog](#14-changelog)
 
 ---
 
@@ -86,7 +87,7 @@ Este runbook está dirigido a:
 
 - **Primary persona:** Egresado PDSD-S6 que necesita su constancia y no quiere leer 40 capturas desordenadas en un chat grupal.
 - **Secondary persona:** El mismo, pero a las 2 a.m., con el trámite a medias y el modal de error en pantalla.
-- **Tertiary persona:** El que abrió esto en el bloc de notas de Windows y ahora ve puros asteriscos y numerales. Hermano, es Markdown. `Ctrl+Shift+V` en cualquier editor decente, o ábrelo en el navegador. Te dedicamos la sección [11. FAQ](#11-faq).
+- **Tertiary persona:** El que abrió esto en el bloc de notas de Windows y ahora ve puros asteriscos y numerales. Hermano, es Markdown. `Ctrl+Shift+V` en cualquier editor decente, o ábrelo en el navegador. Te dedicamos la sección [12. FAQ](#12-faq).
 
 ---
 
@@ -115,6 +116,7 @@ flowchart TD
     C --> D{"Menú de Servicio"}
     D -->|"Path A"| E["Iniciar trámite de documentos<br/>con firma digital"]
     D -->|"Path B"| F["Requisitos para la titulación"]
+    D -->|"Path C"| X["Ver documentos académicos"]
     E --> G["Solicitud de servicio<br/>(form)"]
     G --> H["Detalle de solicitud<br/>(form)"]
     H --> I["Cola de documentos pendientes"]
@@ -122,6 +124,12 @@ flowchart TD
     J --> K{"Yape / Tarjeta"}
     K --> L["Comprobante + email"]
     L --> M(["Artefacto en cola de emisión"])
+    M -.->|"async, SLA undefined"| Q["📧 Email transaccional<br/>'... : Firmado'"]
+    Q --> R{"Botón 'Clic Aquí'"}
+    R -->|"🔴 BROKEN, ver §9.5"| X
+    R -.->|"esperado (nunca observado)"| W(["PDF descargado"])
+    X --> Y["Visualizar"]
+    Y --> W
     F --> N{"Validación de requisitos"}
     N -->|"PASS"| E
     N -->|"FAIL"| O["solicitudes.senati.edu.pe<br/>Centro de Incidencias"]
@@ -387,6 +395,24 @@ Try re-logging in. If issue continues contact your administrator.
 
 ---
 
+### 9.5 `ERR_EMAIL_LINK_DEAD`
+
+![Email de notificación de firma](assets/14-email-notificacion-firmado.png)
+
+| Campo | Valor |
+|---|---|
+| **Severidad** | 🟡 Media (cosmético — existe fallback funcional) |
+| **Síntoma** | El botón `Clic Aquí` del email "Certificación Electrónica ... : Firmado" no descarga nada. No hay loader, no hay error 404, no hay nada. Silencio absoluto en devtools. |
+| **Reproducibilidad** | Alta. Confirmado en producción, sin excepciones observadas. |
+| **Causa raíz** | Desconocida. `NULL_POINTER` en algún template de email, token de firma expirado antes de ser consumido, o simplemente nadie testeó ese botón antes de mergear. No hay logs expuestos al usuario final para confirmar cuál. |
+| **Recuperación** | Ejecutar el [Procedimiento C](#11-procedimiento-c--descarga-del-artefacto-email-link-roto): `SINFO Alumnos → Menú de Servicio → Ver documentos académicos → Visualizar`. |
+| **Mitigación** | Ninguna del lado del usuario. El propio correo ya documenta el fallback en la letra chica — ve directo ahí y ahórrate el `Clic Aquí`. |
+
+> [!TIP]
+> No pierdas los 5 minutos que perdimos nosotros haciendo click repetido pensando que era un tema de caché del navegador. No lo es. Ve directo a [§11](#11-procedimiento-c--descarga-del-artefacto-email-link-roto).
+
+---
+
 ## 10. SLA y post-condiciones
 
 | Métrica | Valor |
@@ -400,7 +426,9 @@ Try re-logging in. If issue continues contact your administrator.
 >
 > Puedes monitorear el estado en `Menú de Servicio → Ver estatus`, y descargar el artefacto emitido desde `Ver documentos académicos`.
 >
-> Si alguien mide el tiempo real, que abra un PR con el dato. Ver [§12](#12-contributing).
+> Recibirás además un email de notificación cuando el artefacto quede `Firmado`. **Spoiler:** el botón de descarga de ese email no funciona. Ver [§11](#11-procedimiento-c--descarga-del-artefacto-email-link-roto) antes de darle click 15 veces pensando que es tu conexión.
+>
+> Si alguien mide el tiempo real, que abra un PR con el dato. Ver [§13](#13-contributing).
 
 **Post-condiciones tras ejecución exitosa:**
 
@@ -410,7 +438,51 @@ Try re-logging in. If issue continues contact your administrator.
 
 ---
 
-## 11. FAQ
+## 11. Procedimiento C — Descarga del artefacto (Email Link Roto)
+
+> Ejecutar cuando el artefacto ya figura como emitido, llega el email de notificación **"Certificación Electrónica - [ARTEFACTO] : Firmado"**, y el botón embebido no hace absolutamente nada.
+
+### Step C0 · Notificación y diagnóstico del bug
+
+Al cerrar el ciclo async de firma (§10), SENATI dispara un correo transaccional:
+
+![Email de notificación de firma](assets/14-email-notificacion-firmado.png)
+
+El correo expone **dos** rutas de descarga. Solo una está implementada correctamente:
+
+| Ruta | Mecanismo | Estado |
+|---|---|---|
+| Botón `Clic Aquí` | Redirect directo al PDF firmado | 🔴 `ERR_EMAIL_LINK_DEAD` — ver [§9.5](#95-err_email_link_dead) |
+| "*También puede descargarlo ingresando a su SINFO...*" | Navegación manual dentro de Banner V9 | ✅ Funcional, 100% reproducible |
+
+> [!WARNING]
+> El botón `Clic Aquí` es, en la práctica, un `<a href>` con delirios de grandeza: no descarga nada, no redirige a nada, no lanza ningún error tampoco. Cero feedback, cero telemetría, cero excepción para hacer catch. El propio email ya te deja el fallback documentado en la letra chica del segundo párrafo — la mayoría no lo lee. Tú sí, porque estás leyendo este runbook.
+
+### Step C1 · Re-entrar a SINFO Alumnos
+
+Mismo *entry point* del [Step 0](#7-procedimiento-a--happy-path): campus virtual → tarjeta **`Sinfo Alumnos`**. Se abre en pestaña nueva — el correo roto no te ahorra este paso, así que tampoco pierdes nada haciéndolo de una.
+
+![SINFO Alumnos](assets/01-sinfo-alumnos-card.png)
+
+### Step C2 · `Menú de Servicio` → `Ver documentos académicos`
+
+Ya dentro de Banner V9, en el mismo submenú del [Step 1](#7-procedimiento-a--happy-path) — pero esta vez el endpoint correcto **no** es `Iniciar trámite` (ese ya lo ejecutaste en §7), sino **`Ver documentos académicos`**.
+
+![Ver documentos académicos](assets/15-ver-documentos-academicos.png)
+
+### Step C3 · Visualizar y descargar
+
+Se renderiza la tabla `Solicitudes de Servicio con Certificados`, una fila por artefacto solicitado. Verifica que la columna `Estado` diga **`Firmado`**; si dice cualquier otra cosa, el artefacto sigue en cola y no hay nada que descargar todavía (vuelve a [§10](#10-sla-y-post-condiciones) y sigue esperando el SLA `undefined`).
+
+Clic en **`Visualizar`**, en la fila que corresponde a tu artefacto → el PDF se descarga directo. Sin redirect roto, sin drama.
+
+![Lista de documentos firmados](assets/16-lista-documentos-firmados.png)
+
+**Expected output:** un PDF con firma digital válida, en tu carpeta de descargas. `EOF`.
+
+---
+
+## 12. FAQ
 
 <details>
 <summary><b>¿Por qué me mandaste un archivo .md y no un PDF como una persona normal?</b></summary>
@@ -468,6 +540,14 @@ Si tuviste que buscar estos comandos, este documento ya cumplió dos propósitos
 </details>
 
 <details>
+<summary><b>El email dice "Firmado" pero el botón "Clic Aquí" no descarga nada. ¿Está roto mi correo?</b></summary>
+<br>
+
+No, está roto el botón. Es un bug conocido, no tu instalación de Outlook ni tu navegador. Ve directo a [§11. Procedimiento C](#11-procedimiento-c--descarga-del-artefacto-email-link-roto) y descarga el artefacto por `SINFO → Menú de Servicio → Ver documentos académicos → Visualizar`. Dos minutos, sin drama.
+
+</details>
+
+<details>
 <summary><b>¿Esto es una broma o es en serio?</b></summary>
 <br>
 
@@ -477,7 +557,7 @@ Si tuviste que buscar estos comandos, este documento ya cumplió dos propósitos
 
 ---
 
-## 12. Contributing
+## 13. Contributing
 
 Los PRs son bienvenidos. Este documento es un *living document* y el sistema upstream cambia sin previo aviso ni changelog.
 
@@ -493,15 +573,27 @@ git commit -m "docs: agregar tiempo real de emisión medido (N días hábiles)"
 - [ ] Capturas del flujo de pasarela (selección de ticket, T&C, Yape/tarjeta) — no documentadas por razones presupuestales.
 - [ ] Tiempo real de emisión del artefacto (§10).
 - [ ] Captura completa de la tabla `Requisitos Académicos`.
-- [ ] Confirmación de si el artefacto llega por email o solo por `Ver documentos académicos`.
+- [x] Confirmación de si el artefacto llega por email o solo por `Ver documentos académicos` — **ambos**, pero el link del email está roto ([§11](#11-procedimiento-c--descarga-del-artefacto-email-link-roto)).
+- [ ] Reporte formal a Mesa de Ayuda del `ERR_EMAIL_LINK_DEAD` (§9.5) — nadie lo ha escalado todavía.
 
 **Reportar un issue:** describe el error, el paso donde ocurrió y adjunta captura **con tus datos personales censurados**. No seas ese compañero.
 
 ---
 
-## 13. Changelog
+## 14. Changelog
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/). Versionado [SemVer](https://semver.org/).
+
+### `[1.1.0]` — 2026-08-09
+
+#### Added
+- Documentación del Procedimiento C — descarga del artefacto vía `Ver documentos académicos`, workaround al link roto del email de notificación.
+- Nueva entrada en el catálogo de errores: `ERR_EMAIL_LINK_DEAD` (§9.5).
+- Nodos de email transaccional y descarga en el diagrama de arquitectura (§4).
+- Capturas: email de notificación, navegación a `Ver documentos académicos`, tabla de documentos firmados.
+
+#### Fixed
+- Renumeración de secciones 11–13 → 12–14 tras insertar el nuevo Procedimiento C.
 
 ### `[1.0.0]` — 2026-08-08
 
@@ -516,6 +608,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/). Versionado [S
 #### Known Issues
 - SLA de emisión sin documentar (§10).
 - Capturas de la pasarela de pago ausentes.
+- `ERR_EMAIL_LINK_DEAD` sin escalar formalmente a Mesa de Ayuda (§9.5).
 
 ---
 
